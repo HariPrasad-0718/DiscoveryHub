@@ -51,8 +51,18 @@ function splitRow(line: string): string[] {
   return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 }
 
+/**
+ * Some stored drafts were escaped twice, so line breaks arrived as the two characters backslash + n
+ * and the whole document ran together on one line. Restore the breaks, but only when there are no
+ * real line breaks, so ordinary text that mentions \n is left alone.
+ */
+function unescapeLineBreaks(markdown: string): string {
+  if (markdown.includes("\n") || !markdown.includes("\\n")) return markdown;
+  return markdown.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+}
+
 function parse(markdown: string): Block[] {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const lines = unescapeLineBreaks(markdown).replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   let index = 0;
 

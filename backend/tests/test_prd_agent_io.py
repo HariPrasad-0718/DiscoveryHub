@@ -71,3 +71,32 @@ def test_single_section_object_without_array_is_read():
 def test_reply_without_sections_is_an_error():
     with pytest.raises(prd_io.PrdReplyError):
         prd_io.normalize_reply({"message": "I could not do it"}, NUMBERS)
+
+
+def test_double_escaped_line_breaks_are_restored():
+    # The agent escaped its markdown twice: line breaks arrive as backslash + n, not real newlines.
+    markdown = "### Heading\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nParagraph text."
+    raw = {"sections": [{"section_id": 1, "proposed_answer": markdown, "missing_information": []}]}
+    content = prd_io.normalize_reply(raw, {1: "s1"})["s1"]["content"]
+    assert "\\n" not in content
+    lines = content.splitlines()
+    assert lines[0] == "### Heading"
+    assert "| A | B |" in lines
+    assert "|---|---|" in lines
+    assert "Paragraph text." in lines
+
+
+def test_escaped_line_breaks_from_the_agent_are_restored():
+    # Literal backslash + n pairs, exactly as the agent sent them.
+    markdown = "### Heading" + chr(92) + "n" + chr(92) + "n" + "| A | B |" + chr(92) + "n|---|---|" + chr(92) + "n| 1 | 2 |"
+    raw = {"sections": [{"section_id": 1, "proposed_answer": markdown}]}
+    content = prd_io.normalize_reply(raw, {1: "s1"})["s1"]["content"]
+    assert chr(92) + "n" not in content
+    assert [line for line in content.splitlines() if line] == ["### Heading", "| A | B |", "|---|---|", "| 1 | 2 |"]
+
+
+def test_text_with_real_line_breaks_is_not_changed():
+    markdown = "Line one.\nLine two mentions a literal \n sequence."
+    raw = {"sections": [{"section_id": 1, "proposed_answer": markdown}]}
+    content = prd_io.normalize_reply(raw, {1: "s1"})["s1"]["content"]
+    assert content == markdown

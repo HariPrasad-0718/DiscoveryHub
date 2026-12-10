@@ -96,7 +96,6 @@ def section_definition(sort_order: int, section_key: str, title: str, prompt: st
         "question": extra.get("question") or "",
     }
 
-'''MEOW'''
 def user_answers(answers: list[dict]) -> list[dict]:
     """Approved User Discovery answers, in the agent's approved_user_discovery shape."""
     return [
@@ -204,6 +203,17 @@ def find_sections(raw: Any) -> list[dict]:
     return find_json_objects(raw, _is_section_item)
 
 
+def _unescape_markdown(text: str) -> str:
+    """
+    The agent sometimes JSON-escapes its markdown twice, so a line break arrives as the two characters
+    backslash + n. Without real line breaks, tables and paragraphs collapse into one line. Only applied
+    when the text has no real line breaks, so ordinary text that mentions \\n is left alone.
+    """
+    if "\n" in text or "\\n" not in text:
+        return text
+    return text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", "\t")
+
+
 def normalize_reply(raw: Any, numbers: dict[int, str]) -> dict[str, dict]:
     """
     numbers: section_id (sort order) -> section_key of the sections asked for.
@@ -219,7 +229,7 @@ def normalize_reply(raw: Any, numbers: dict[int, str]) -> dict[str, dict]:
         if key is None or key in out:
             continue  # not asked for, or a duplicate: the first one wins
         content = item.get("proposed_answer") or item.get("current_answer") or ""
-        content = content.strip() if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+        content = _unescape_markdown(content).strip() if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
         missing = _clean_list(item.get("missing_information"))
         out[key] = {
             "status": "complete" if content else "insufficient",
